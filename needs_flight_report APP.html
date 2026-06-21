@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>NEEDS Flight Report</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root {
+  --navy: #1a2744; --blue: #2563a8; --blue-light: #e8f0fb;
+  --gold: #c9a800; --gold-light: #fdf8e1;
+  --gray: #f4f5f7; --gray2: #e5e7eb; --gray3: #9ca3af;
+  --text: #1a1a2e; --text2: #4b5563; --white: #ffffff;
+  --green: #16a34a; --green-light: #dcfce7;
+  --red: #dc2626; --red-light: #fee2e2;
+  --orange: #ea580c; --orange-light: #fff7ed;
+  --radius: 10px; --shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Arial','Hiragino Kaku Gothic ProN',sans-serif; background: var(--gray); color: var(--text); font-size: 14px; min-height: 100vh; }
+
+/* TOP BAR */
+.topbar { background: var(--navy); color: white; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+.topbar-left { display: flex; align-items: center; gap: 12px; }
+.logo { font-size: 20px; font-weight: 700; letter-spacing: 1px; color: white; }
+.logo span { color: var(--gold); }
+.page-title { font-size: 15px; font-weight: 600; color: rgba(255,255,255,0.9); }
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+.rev-badge { background: var(--gold); color: var(--navy); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px; }
+.rev-badge.revised { background: var(--orange); color: white; animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.7} }
+.settings-btn { background: rgba(255,255,255,0.15); color: white; border: none; border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer; }
+.settings-btn:hover { background: rgba(255,255,255,0.25); }
+
+/* MODAL */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: white; border-radius: var(--radius); padding: 20px; width: 90%; max-width: 520px; max-height: 85vh; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
+.modal-title { font-size: 16px; font-weight: 700; color: var(--navy); margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid var(--blue-light); }
+.modal-section { margin-bottom: 16px; }
+.modal-section-title { font-size: 12px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+.modal-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+.modal-row label { font-size: 13px; min-width: 160px; color: var(--text); }
+.modal-row input { flex: 1; border: 1.5px solid var(--gray2); border-radius: 6px; padding: 6px 10px; font-size: 13px; background: var(--gray); }
+.modal-row input:focus { outline: none; border-color: var(--blue); background: white; }
+.staff-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.staff-tag { display: flex; align-items: center; gap: 4px; background: var(--blue-light); border: 1px solid var(--blue); border-radius: 20px; padding: 3px 10px; font-size: 13px; }
+.staff-tag button { background: none; border: none; color: var(--blue); cursor: pointer; font-size: 14px; line-height: 1; padding: 0; }
+.modal-add-row { display: flex; gap: 6px; }
+.modal-add-row input { flex: 1; border: 1.5px solid var(--gray2); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+.modal-add-row input:focus { outline: none; border-color: var(--blue); }
+.btn-modal-add { background: var(--blue); color: white; border: none; border-radius: 6px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+.btn-modal-save { background: var(--navy); color: white; border: none; border-radius: 8px; padding: 10px 24px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 12px; width: 100%; }
+.btn-modal-save:hover { background: #243660; }
+
+/* MAIN */
+.main { padding: 12px; max-width: 1100px; margin: 0 auto; }
+
+/* HEADER CARD */
+.header-card { background: white; border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; box-shadow: var(--shadow); border-left: 4px solid var(--blue); }
+.header-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; }
+.field-group { display: flex; flex-direction: column; gap: 3px; }
+.field-label { font-size: 11px; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.field-input { border: 1.5px solid var(--gray2); border-radius: 6px; padding: 7px 10px; font-size: 14px; width: 100%; background: var(--gray); transition: border-color 0.2s; }
+.field-input:focus { outline: none; border-color: var(--blue); background: white; }
+
+/* COLUMNS */
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+@media (max-width: 700px) { .columns { grid-template-columns: 1fr; } .header-grid { grid-template-columns: 1fr 1fr; } }
+
+/* SECTION CARD */
+.section-card { background: white; border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.section-header { padding: 10px 14px; display: flex; align-items: center; gap: 8px; }
+.section-header.arrival { background: var(--navy); color: white; }
+.section-header.departure { background: var(--blue); color: white; }
+.section-header.full { background: var(--gray); color: var(--text); border-bottom: 1px solid var(--gray2); }
+.section-header-title { font-size: 13px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+
+/* SUB SECTIONS */
+.subsection { padding: 10px 14px 4px; }
+.subsection-title { font-size: 11px; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1.5px solid var(--blue-light); }
+
+/* CHECK ROW */
+.check-row { display: flex; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--gray); gap: 8px; flex-wrap: wrap; }
+.check-row:last-child { border-bottom: none; }
+.check-btn { width: 28px; height: 28px; border-radius: 6px; border: 2px solid var(--gray2); background: white; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; -webkit-tap-highlight-color: transparent; }
+.check-btn.checked { background: var(--green); border-color: var(--green); }
+.check-btn.checked::after { content: '✓'; color: white; font-size: 15px; font-weight: 700; }
+.check-label { font-size: 13px; color: var(--text); cursor: pointer; user-select: none; min-width: 130px; }
+.check-label.checked { color: var(--green); font-weight: 600; }
+.check-inputs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.mini-input { border: 1.5px solid var(--gray2); border-radius: 5px; padding: 4px 6px; font-size: 12px; width: 52px; text-align: center; background: var(--gray); }
+.mini-input[type="time"] { width: 82px; }
+.mini-input:focus { outline: none; border-color: var(--blue); background: white; }
+.mini-label { font-size: 11px; color: var(--gray3); white-space: nowrap; }
+
+/* NACCS TOGGLE */
+.naccs-toggle { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; border: 1.5px solid var(--gold); background: var(--gold-light); color: #7a5f00; cursor: pointer; transition: all 0.15s; user-select: none; -webkit-tap-highlight-color: transparent; white-space: nowrap; }
+.naccs-toggle.done { background: var(--green); border-color: var(--green); color: white; }
+
+/* GSE ROW */
+.gse-row { display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--gray); gap: 8px; flex-wrap: wrap; }
+.gse-row:last-child { border-bottom: none; }
+.gse-label { font-size: 13px; min-width: 200px; }
+.gse-label .en { font-weight: 600; }
+.gse-label .ja { font-size: 11px; color: var(--text2); }
+.by-select { border: 1.5px solid var(--gray2); border-radius: 5px; padding: 4px 6px; font-size: 12px; background: var(--gray); min-width: 80px; }
+.by-select:focus { outline: none; border-color: var(--blue); background: white; }
+.by-add-btn { background: var(--blue); color: white; border: none; border-radius: 5px; padding: 3px 8px; font-size: 14px; cursor: pointer; flex-shrink: 0; }
+
+/* WARNING */
+.warning-bar { display: none; background: var(--red-light); border: 1.5px solid var(--red); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; color: var(--red); font-size: 13px; font-weight: 600; }
+.warning-bar.show { display: block; }
+
+/* REMARKS */
+.full-card { background: white; border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; margin-bottom: 12px; }
+.remarks-area { padding: 10px 14px; }
+.remarks-textarea { width: 100%; border: 1.5px solid var(--gray2); border-radius: 6px; padding: 8px 10px; font-size: 13px; min-height: 70px; resize: vertical; background: var(--gray); font-family: inherit; }
+.remarks-textarea:focus { outline: none; border-color: var(--blue); background: white; }
+
+/* TABLE */
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.table-wrap { background: white; border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.table-wrap table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.table-wrap th { background: var(--gray); color: var(--text2); font-weight: 600; padding: 7px 8px; text-align: left; border-bottom: 1.5px solid var(--gray2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.table-wrap td { padding: 6px 8px; border-bottom: 1px solid var(--gray); }
+.table-wrap td input { border: none; background: transparent; font-size: 12px; width: 100%; padding: 0; }
+.table-wrap td input:focus { outline: none; }
+
+/* LAVATORY / WATER */
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+
+/* ACTION BAR */
+.action-bar { background: white; border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); margin-bottom: 20px; }
+.action-title { font-size: 12px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+.action-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { padding: 10px 18px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.15s; -webkit-tap-highlight-color: transparent; }
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+.btn-client { background: var(--navy); color: white; }
+.btn-client:hover:not(:disabled) { background: #243660; }
+.btn-internal { background: var(--blue); color: white; }
+.btn-internal:hover:not(:disabled) { background: #1a4f8a; }
+.btn-clear { background: var(--gray); color: var(--text2); border: 1.5px solid var(--gray2); }
+.btn-clear:hover { background: var(--red-light); color: var(--red); }
+.email-row { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--gray2); display: flex; gap: 8px; align-items: center; }
+.email-row label { font-size: 11px; color: var(--text2); font-weight: 600; white-space: nowrap; }
+.email-row input { flex: 1; border: 1.5px solid var(--gray2); border-radius: 6px; padding: 6px 8px; font-size: 13px; background: var(--gray); }
+.email-row input:focus { outline: none; border-color: var(--blue); background: white; }
+
+/* TOAST */
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--text); color: white; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 500; transition: transform 0.3s; z-index: 9999; pointer-events: none; white-space: nowrap; }
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* STATUS */
+.status-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.status-pill { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
+.status-pill.draft { background: var(--gray2); color: var(--text2); }
+.status-pill.sent { background: var(--green-light); color: var(--green); }
+.status-pill.revised { background: var(--orange-light); color: var(--orange); }
+.status-time { font-size: 11px; color: var(--gray3); }
+
+@media print {
+  .topbar,.action-bar,.status-row,.modal-overlay { display: none !important; }
+  body { background: white; font-size: 11px; }
+  .main { padding: 0; max-width: none; }
+  .section-card,.full-card,.table-wrap { box-shadow: none; border: 1px solid #ccc; page-break-inside: avoid; }
+}
+
+/* PDF PREVIEW (hidden) */
+#pdf-preview {
+  display: none;
+  position: fixed; left: -9999px; top: 0;
+  width: 794px; /* A4 96dpi */
+  background: white;
+  font-family: 'Hiragino Kaku Gothic ProN','Arial',sans-serif;
+  font-size: 11px;
+  color: #1a1a2e;
+  padding: 24px 28px;
+  box-sizing: border-box;
+}
+#pdf-preview .pdf-header {
+  background: #1a2744; color: white; padding: 10px 14px;
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 10px; border-radius: 4px;
+}
+#pdf-preview .pdf-header h1 { font-size: 18px; font-weight: 700; margin: 0; }
+#pdf-preview .pdf-header small { font-size: 10px; opacity: 0.8; }
+#pdf-preview .pdf-info-grid {
+  display: grid; grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 6px; margin-bottom: 10px;
+}
+#pdf-preview .pdf-info-cell { background: #f4f5f7; border-radius: 4px; padding: 4px 6px; }
+#pdf-preview .pdf-info-cell .lbl { font-size: 9px; color: #6b7280; font-weight: 700; text-transform: uppercase; }
+#pdf-preview .pdf-info-cell .val { font-size: 11px; font-weight: 600; color: #1a1a2e; margin-top: 1px; }
+#pdf-preview .pdf-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+#pdf-preview .pdf-col-header {
+  color: white; padding: 6px 8px; font-size: 11px; font-weight: 700;
+  border-radius: 4px 4px 0 0; margin-bottom: 0;
+}
+#pdf-preview .pdf-col-header.arr { background: #1a2744; }
+#pdf-preview .pdf-col-header.dep { background: #2563a8; }
+#pdf-preview .pdf-col-body { border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 4px 4px; padding: 6px; }
+#pdf-preview .pdf-flight-row { display: flex; gap: 10px; font-size: 10px; margin-bottom: 4px; }
+#pdf-preview .pdf-flight-row span { color: #6b7280; font-weight: 700; margin-right: 2px; }
+#pdf-preview .pdf-handler { font-size: 10px; color: #4b5563; font-style: italic; margin-bottom: 6px; }
+#pdf-preview .pdf-sub-title {
+  background: #e8f0fb; color: #2563a8; font-size: 9px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 3px 5px; margin: 5px 0 3px;
+}
+#pdf-preview .pdf-item {
+  display: flex; align-items: baseline; gap: 4px;
+  font-size: 10px; padding: 2px 2px; border-bottom: 1px solid #f4f5f7;
+}
+#pdf-preview .pdf-item.checked { background: #f0fdf4; }
+#pdf-preview .pdf-item .chk { font-weight: 700; width: 12px; flex-shrink: 0; }
+#pdf-preview .pdf-item .chk.y { color: #16a34a; }
+#pdf-preview .pdf-item .chk.n { color: #d1d5db; }
+#pdf-preview .pdf-item .iname { flex: 1; }
+#pdf-preview .pdf-item .idetail { font-size: 9px; color: #6b7280; text-align: right; white-space: nowrap; }
+#pdf-preview .pdf-remarks {
+  background: #fefce8; border: 1px solid #fde68a; border-radius: 3px;
+  padding: 4px 6px; font-size: 10px; margin-top: 4px;
+}
+#pdf-preview .pdf-section-block { margin-bottom: 8px; }
+#pdf-preview .pdf-section-header {
+  background: #1a2744; color: white; padding: 5px 8px;
+  font-size: 10px; font-weight: 700; border-radius: 3px; margin-bottom: 6px;
+}
+#pdf-preview .pdf-sig-area {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  border: 1px solid #e5e7eb; border-radius: 4px; padding: 10px; margin-bottom: 10px;
+}
+#pdf-preview .pdf-sig-canvas-wrap {
+  border: 1.5px solid #e5e7eb; border-radius: 4px; background: #fafafa; min-height: 100px;
+  display: flex; align-items: center; justify-content: center;
+}
+#pdf-preview .pdf-sig-canvas-wrap img { max-width: 100%; max-height: 120px; }
+#pdf-preview .pdf-sig-info .row { margin-bottom: 8px; }
+#pdf-preview .pdf-sig-info .lbl { font-size: 9px; color: #6b7280; font-weight: 700; text-transform: uppercase; }
+#pdf-preview .pdf-sig-info .val { font-size: 12px; font-weight: 600; border-bottom: 1px solid #e5e7eb; padding-bottom: 2px; min-height: 18px; }
+#pdf-preview .pdf-footer {
+  border-top: 1px solid #e5e7eb; padding-top: 6px; margin-top: 4px;
+  display: flex; justify-content: space-between; font-size: 9px; color: #9ca3af;
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">NEEDS <span>✈</span></div>
+    <div class="page-title">FLIGHT REPORT</div>
+  </div>
+  <div class="topbar-right">
+    <button class="settings-btn" onclick="openSettings()">⚙ 設定</button>
+    <div id="rev-badge" class="rev-badge">Rev.1</div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <div class="modal-title">⚙ 設定</div>
+
+    <div class="modal-section">
+      <div class="modal-section-title">運行支援会社 メールアドレス</div>
+      <div class="modal-row"><label>JIAS（日本国際航空サービス）</label><input id="set_mail_JIAS" type="email" placeholder="jias@example.com"></div>
+      <div class="modal-row"><label>ATG（All Time Ground Service）</label><input id="set_mail_ATG" type="email" placeholder="atg@example.com"></div>
+      <div class="modal-row"><label>AWI（エアロワークスインターナショナル）</label><input id="set_mail_AWI" type="email" placeholder="awi@example.com"></div>
+      <div class="modal-row"><label>IAJ（インターアビエーション・ジャパン）</label><input id="set_mail_IAJ" type="email" placeholder="iaj@example.com"></div>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-section-title">自社メールアドレス</div>
+      <div class="modal-row"><label>NEEDS 社内宛先</label><input id="set_mail_internal" type="email" placeholder="needs-internal@example.com"></div>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-section-title">担当者リスト</div>
+      <div class="staff-list" id="staff-list-display"></div>
+      <div class="modal-add-row">
+        <input id="new-staff-input" type="text" placeholder="新しい担当者名を入力">
+        <button class="btn-modal-add" onclick="addStaffFromModal()">追加</button>
+      </div>
+    </div>
+
+    <button class="btn-modal-save" onclick="saveSettings()">保存して閉じる</button>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- STATUS ROW -->
+<div class="status-row">
+  <span id="status-pill" class="status-pill draft">下書き</span>
+  <span id="status-time" class="status-time"></span>
+</div>
+
+<!-- WARNING -->
+<div class="warning-bar" id="warning-bar">⚠ GSE &amp; Pre-Check の担当者が未入力です。Arrival・Departureのどちらか一方は全員入力してから送信してください。</div>
+
+<!-- HEADER CARD -->
+<div class="header-card">
+  <div class="header-grid">
+    <div class="field-group">
+      <div class="field-label">Airport / 空港</div>
+      <select class="field-input" id="h_airport">
+        <option value="">選択</option>
+        <option>成田国際空港（NRT）</option>
+        <option>東京国際空港・羽田（HND）</option>
+        <option>新千歳空港（CTS）</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <div class="field-label">運行支援会社</div>
+      <select class="field-input" id="h_client" onchange="onClientChange()">
+        <option value="">選択</option>
+        <option value="JIAS">JIAS（日本国際航空サービス）</option>
+        <option value="ATG">ATG（All Time Ground Service）</option>
+        <option value="AWI">AWI（エアロワークスインターナショナル）</option>
+        <option value="IAJ">IAJ（インターアビエーション・ジャパン）</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <div class="field-label">FLT No.</div>
+      <input class="field-input" id="h_flt" type="text" placeholder="例：N001">
+    </div>
+    <div class="field-group">
+      <div class="field-label">REG No.</div>
+      <input class="field-input" id="h_reg" type="text" placeholder="例：JA001X">
+    </div>
+    <div class="field-group">
+      <div class="field-label">Handle by（Arrival）</div>
+      <div style="display:flex;gap:4px;">
+        <select class="field-input" id="h_handler_arr" style="flex:1"></select>
+        <button onclick="quickAddStaff()" title="担当者を追加" style="background:var(--blue);color:white;border:none;border-radius:6px;padding:0 11px;font-size:18px;cursor:pointer;flex-shrink:0;">＋</button>
+      </div>
+    </div>
+    <div class="field-group">
+      <div class="field-label">Handle by（Departure）</div>
+      <div style="display:flex;gap:4px;">
+        <select class="field-input" id="h_handler_dep" style="flex:1"></select>
+        <button onclick="quickAddStaff()" title="担当者を追加" style="background:var(--blue);color:white;border:none;border-radius:6px;padding:0 11px;font-size:18px;cursor:pointer;flex-shrink:0;">＋</button>
+      </div>
+    </div>
+    <div class="field-group">
+      <div class="field-label">機種 / A/C Type</div>
+      <input class="field-input" id="h_actype" type="text" placeholder="例：G550">
+    </div>
+    <div class="field-group">
+      <div class="field-label">Operator</div>
+      <input class="field-input" id="h_operator" type="text" placeholder="例：ABC Aviation">
+    </div>
+  </div>
+</div>
+
+<!-- ARRIVAL / DEPARTURE -->
+<div class="columns">
+
+  <!-- ARRIVAL -->
+  <div class="section-card">
+    <div class="section-header arrival">
+      <div class="section-header-title">✈ Arrival 到着</div>
+    </div>
+    <div class="subsection">
+      <div class="subsection-title">Flight Info</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px;">
+        <div class="field-group"><div class="field-label">DATE</div><input class="field-input" id="arr_date" type="date"></div>
+        <div class="field-group"><div class="field-label">SPOT</div><input class="field-input" id="arr_spot" type="text" placeholder="SPOT"></div>
+        <div class="field-group"><div class="field-label">STA</div><input class="field-input" id="arr_sta" type="time"></div>
+        <div class="field-group">
+          <div class="field-label">ATA <span style="font-size:10px;color:var(--blue);font-weight:400;">ブロックイン時にタップ</span></div>
+          <div style="display:flex;gap:4px;">
+            <input class="field-input" id="arr_ata" type="time" style="flex:1;">
+            <button onclick="stampNow('arr_ata')" style="background:var(--navy);color:white;border:none;border-radius:6px;padding:0 10px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">NOW</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="subsection">
+      <div class="subsection-title">GSE &amp; Pre-Check</div>
+      <div id="arr_gse"></div>
+    </div>
+    <div class="subsection">
+      <div class="subsection-title">Basic Arrival Handling 基本到着ハンドリング</div>
+      <div id="arr_basic"></div>
+    </div>
+    <div class="subsection">
+      <div class="subsection-title">Additional Arrival Handling 追加到着ハンドリング</div>
+      <div id="arr_add"></div>
+    </div>
+    <div class="subsection">
+      <div class="subsection-title">Remarks 特記事項</div>
+      <textarea class="remarks-textarea" id="arr_remarks" placeholder="到着便の特記事項"></textarea>
+    </div>
+  </div>
+
+  <!-- DEPARTURE -->
+  <div class="section-card">
+    <div class="section-header departure">
+      <div class="section-header-title">✈ Departure 出発</div>
+    </div>
+    <div class="subsection">
+      <div class="subsection-title">Flight Info</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px;">
+        <div class="field-group"><div class="field-label">DATE</div><input class="field-input" id="dep_date" type="date"></div>
+        <div class="field-group"><div class="field-label">SPOT</div><input class="field-input" id="dep_spot" type="text" placeholder="SPOT"></div>
+        <div class="field-group"><div class="field-label">STD</div><input class="field-input" id="dep_std" type="time"></div>
+        <div class="field-group">
+          <div class="field-label">ATD <span style="font-size:10px;color:var(--blue);font-weight:400;">ブロックアウト時にタップ</span></div>
+          <div style="display:flex;gap:4px;">
+            <input class="field-input" id="dep_atd" type="time" style="flex:1;">
+            <button onclick="stampNow('dep_atd')" style="background:var(--navy);color:white;border:none;border-radius:6px;padding:0 10px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">NOW</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="subsection">
+      <div class="subsection-title">GSE &amp; Pre-Check</div>
+      <div id="dep_gse"></div>
+    </div>
+    <div class="subsection">
+      <div class="subsection-title">Basic Departure Handling 基本出発ハンドリング</div>
+      <div id="dep_basic"></div>
+    </div>
+    <div class="subsection">
+      <div class="subsection-title">Additional Departure Handling 追加出発ハンドリング</div>
+      <div id="dep_add"></div>
+    </div>
+    <div class="subsection">
+      <div class="subsection-title">Remarks 特記事項</div>
+      <textarea class="remarks-textarea" id="dep_remarks" placeholder="出発便の特記事項"></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- LAVATORY / WATER -->
+<div class="detail-grid">
+  <div class="table-wrap">
+    <div class="section-header full"><div class="section-header-title">Detail for Lavatory 汚水詳細</div></div>
+    <table>
+      <tr><th>Flushing (ℓ)</th><th>Stored Water (ℓ)</th><th>Powder (個数)</th><th>Performed by</th><th>Time</th></tr>
+      <tr>
+        <td><input id="lav_flush" placeholder="ℓ"></td>
+        <td><input id="lav_stored" placeholder="ℓ"></td>
+        <td><input id="lav_powder" placeholder="個数"></td>
+        <td style="min-width:120px;">
+          <div style="display:flex;gap:4px;align-items:center;">
+            <select id="lav_by_select" style="flex:1;border:none;background:transparent;font-size:12px;min-width:70px;">
+              <option value="">担当者</option>
+            </select>
+            <button onclick="quickAddStaff()" title="担当者追加" style="background:var(--blue);color:white;border:none;border-radius:4px;padding:1px 6px;font-size:13px;cursor:pointer;flex-shrink:0;">＋</button>
+          </div>
+        </td>
+        <td><input id="lav_time" type="time"></td>
+      </tr>
+    </table>
+  </div>
+  <div class="table-wrap">
+    <div class="section-header full"><div class="section-header-title">Detail for Water 給水詳細</div></div>
+    <table>
+      <tr><th>Volume (ℓ)</th><th>Performed by</th><th>Time</th></tr>
+      <tr>
+        <td><input id="wat_vol" placeholder="ℓ"></td>
+        <td><input id="wat_by" placeholder="担当者"></td>
+        <td><input id="wat_time" type="time"></td>
+      </tr>
+    </table>
+  </div>
+</div>
+
+<!-- CANCEL / COMMS -->
+<div class="info-grid">
+  <div class="table-wrap">
+    <div class="section-header full"><div class="section-header-title">Cancel Information キャンセル情報</div></div>
+    <table>
+      <tr><th>内容</th><th>Time</th></tr>
+      <tr><td><input id="can1" placeholder="キャンセル内容"></td><td><input id="can1t" type="time"></td></tr>
+      <tr><td><input id="can2" placeholder="キャンセル内容"></td><td><input id="can2t" type="time"></td></tr>
+      <tr><td><input id="can3" placeholder="キャンセル内容"></td><td><input id="can3t" type="time"></td></tr>
+    </table>
+  </div>
+  <div class="table-wrap">
+    <div class="section-header full"><div class="section-header-title">Communication 連絡記録</div></div>
+    <table>
+      <tr><th>In SOPT</th><th>TEL</th><th>MAIL</th><th>From</th></tr>
+      <tr><td><input id="com1_sopt" type="time"></td><td><input id="com1_tel"></td><td><input id="com1_mail"></td><td><input id="com1_from"></td></tr>
+      <tr><td><input id="com2_sopt" type="time"></td><td><input id="com2_tel"></td><td><input id="com2_mail"></td><td><input id="com2_from"></td></tr>
+      <tr><td><input id="com3_sopt" type="time"></td><td><input id="com3_tel"></td><td><input id="com3_mail"></td><td><input id="com3_from"></td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- SIGNATURE -->
+<div class="table-wrap" style="margin-bottom:12px;">
+  <div class="section-header full">
+    <div class="section-header-title">✍ Customer Signature　顧客担当者サイン</div>
+  </div>
+  <div style="padding:12px 16px;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+
+      <!-- サイン欄 -->
+      <div>
+        <div style="font-size:11px;color:var(--text2);font-weight:600;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em;">
+          Signature / サイン
+        </div>
+        <div style="position:relative;border:2px solid var(--gray2);border-radius:8px;background:#fff;touch-action:none;">
+          <canvas id="sig-canvas" width="400" height="160"
+            style="display:block;width:100%;height:160px;border-radius:6px;cursor:crosshair;touch-action:none;"></canvas>
+          <div id="sig-placeholder" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+            color:var(--gray3);font-size:13px;pointer-events:none;user-select:none;white-space:nowrap;">
+            ここにサインしてください
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button onclick="clearSig()" style="background:var(--gray);color:var(--text2);border:1.5px solid var(--gray2);
+            border-radius:6px;padding:5px 14px;font-size:12px;cursor:pointer;">クリア</button>
+          <span id="sig-status" style="font-size:11px;color:var(--gray3);align-self:center;"></span>
+        </div>
+      </div>
+
+      <!-- 名前・日時 -->
+      <div style="display:flex;flex-direction:column;gap:10px;justify-content:center;">
+        <div class="field-group">
+          <div class="field-label">お名前 / Name</div>
+          <input class="field-input" id="sig_name" type="text" placeholder="担当者氏名">
+        </div>
+        <div class="field-group">
+          <div class="field-label">会社名 / Company</div>
+          <input class="field-input" id="sig_company" type="text" placeholder="会社名">
+        </div>
+        <div class="field-group">
+          <div class="field-label">日時 / Date &amp; Time</div>
+          <div style="display:flex;gap:6px;">
+            <input class="field-input" id="sig_datetime" type="datetime-local" style="flex:1;">
+            <button onclick="stampSigNow()" style="background:var(--navy);color:white;border:none;border-radius:6px;
+              padding:0 10px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap;">NOW</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ACTION BAR -->
+<div class="action-bar">
+  <div class="action-title">📤 送信・出力</div>
+  <div class="action-btns">
+    <button class="btn btn-client" id="btn-send-client" onclick="sendToClient()">✈ 受注先へ送信</button>
+    <button class="btn btn-internal" id="btn-send-internal" onclick="sendInternal()">🏢 自社へ送信（Excel）</button>
+    <button class="btn btn-clear" onclick="clearAll()">🗑 フォームをクリア</button>
+  </div>
+  <div class="email-row">
+    <label>自社メール：</label>
+    <input id="email_internal" type="email" placeholder="（設定画面で設定）" readonly style="background:var(--gray);color:var(--text2);">
+    <label style="margin-left:8px;">受注先：</label>
+    <input id="email_client" type="email" placeholder="（運行支援会社を選択すると自動入力）" readonly style="background:var(--gray);color:var(--text2);">
+  </div>
+</div>
+
+</div><!-- /main -->
+<div class="toast" id="toast"></div>
+<div id="pdf-preview"></div>
+
+<script>
+/* ══════════════════════════════════════
+   RATE DATA
+══════════════════════════════════════ */
+const COMPANY_RATES = {
+  'JIAS': {
+    airports: {'成田国際空港（NRT）':0,'新千歳空港（CTS）':1},
+    basic: {
+      'LIVE IN / LIVE OUT': [70000,85000],
+      'FERRY IN / FERRY OUT': [70000,85000],
+      'Technical Landing': [50000,50000],
+    },
+    addon: {
+      'ゴミ処理（NACCS税関申請込み）':[7000,7000],
+      '手荷物搬送 PAX':[7000,6000],'手荷物搬送 CREW':[7000,6000],
+      'Ramp送迎業務 PAX':[7000,6000],'Ramp送迎業務 CREW':[7000,6000],
+      '汚水作業 (Lavatory)':[13000,null],'給水作業 (Water)':[8000,null],
+      'PUSHBACK':[25000,null],'TOWING':[30000,null],
+      '機内清掃 (Cabin Cleaning)':[30000,30000],
+      '食器洗浄 (Dishwashing)':[null,null],'リネン回収・洗浄 (Linen)':[null,null],
+      'エスコート PAX':[8000,8000],'エスコート CREW':[8000,8000],
+      'ポーター業務 (Porter)':[8000,8000],
+      'フライトプラン印刷 (Print)':[3000,3000],
+      'ビジターパス (Admin/Visitor pass)':[3000,3000],
+      '追加人員/超過時間':[8000,null],
+    }
+  },
+  'ATG': {
+    airports: {'成田国際空港（NRT）':0,'新千歳空港（CTS）':1,'東京国際空港・羽田（HND）':2},
+    basic: {
+      'LIVE IN / LIVE OUT':[70000,80000,70000],
+      'FERRY IN / FERRY OUT（ATG出張者有り）':[60000,70000,60000],
+      'FERRY IN / FERRY OUT（ATG出張者無し）':[65000,75000,65000],
+      'Technical Landing':[50000,50000,50000],
+      '到着便または出発便の対応':[40000,40000,40000],
+    },
+    addon: {
+      'ゴミ処理（NACCS税関申請込み）':[8000,8000,8000],
+      '手荷物搬送 PAX':[6000,6000,6000],'手荷物搬送 CREW':[6000,6000,6000],
+      'Ramp送迎業務 PAX':[6000,6000,6000],'Ramp送迎業務 CREW':[6000,6000,6000],
+      '汚水作業 (Lavatory)':[13000,null,13000],'給水作業 (Water)':[8000,null,8000],
+      'PUSHBACK':[20000,null,20000],'TOWING':[30000,null,30000],
+      '機内清掃 (Cabin Cleaning)':[30000,30000,30000],
+      '食器洗浄 (Dishwashing)':[60000,60000,null],'リネン回収・洗浄 (Linen)':[20000,20000,null],
+      'エスコート PAX':[7000,7000,7000],'エスコート CREW':[7000,7000,7000],
+      'ポーター業務 (Porter)':[7000,7000,7000],
+      'フライトプラン印刷 (Print)':[3000,3000,3000],
+      'ビジターパス (Admin/Visitor pass)':[3000,3000,3000],
+      '追加人員/超過時間':[5000,5000,5000],
+    }
+  },
+  'AWI': {
+    airports: {'成田国際空港（NRT）':0},
+    basic: {
+      'LIVE IN / LIVE OUT':[85000],
+      'FERRY IN / FERRY OUT':[80000],
+      'Technical Landing':[50000],
+      '到着便または出発便の対応':[45000],
+    },
+    addon: {
+      'ゴミ処理（NACCS税関申請込み）':[8000],
+      '手荷物搬送 PAX':[8000],'手荷物搬送 CREW':[8000],
+      'Ramp送迎業務 PAX':[8000],'Ramp送迎業務 CREW':[8000],
+      '汚水作業 (Lavatory)':[15000],'給水作業 (Water)':[12000],
+      'PUSHBACK':[20000],'TOWING':[30000],
+      '機内清掃 (Cabin Cleaning)':[30000],
+      '食器洗浄 (Dishwashing)':[80000],'リネン回収・洗浄 (Linen)':[30000],
+      'エスコート PAX':[7000],'エスコート CREW':[7000],
+      'ポーター業務 (Porter)':[7000],
+      'フライトプラン印刷 (Print)':[3000],
+      'ビジターパス (Admin/Visitor pass)':[3000],
+      '追加人員/超過時間':[5000],
+    }
+  },
+  'IAJ': {
+    airports: {'成田国際空港（NRT）':0,'新千歳空港（CTS）':1},
+    basic: {
+      'LIVE IN / LIVE OUT':[85000,85000],
+      'FERRY IN / FERRY OUT':[80000,80000],
+      'Technical Landing':[50000,50000],
+      '到着便または出発便の対応':[45000,45000],
+    },
+    addon: {
+      'ゴミ処理（NACCS税関申請込み）':[8000,8000],
+      '手荷物搬送 PAX':[8000,6000],'手荷物搬送 CREW':[8000,6000],
+      'Ramp送迎業務 PAX':[8000,6000],'Ramp送迎業務 CREW':[8000,6000],
+      '汚水作業 (Lavatory)':[15000,null],'給水作業 (Water)':[12000,null],
+      'PUSHBACK':[20000,null],'TOWING':[30000,null],
+      '機内清掃 (Cabin Cleaning)':[30000,30000],
+      '食器洗浄 (Dishwashing)':[80000,80000],'リネン回収・洗浄 (Linen)':[30000,30000],
+      'エスコート PAX':[7000,7000],'エスコート CREW':[7000,7000],
+      'ポーター業務 (Porter)':[7000,7000],
+      'フライトプラン印刷 (Print)':[3000,3000],
+      'ビジターパス (Admin/Visitor pass)':[3000,3000],
+      '追加人員/超過時間':[5000,5000],
+    }
+  }
+};
+
+/* ══════════════════════════════════════
+   STATE
+══════════════════════════════════════ */
+let revNum = 1;
+let hasSent = false;
+let lastSentTime = null;
+let checks = {};
+
+/* ══════════════════════════════════════
+   SETTINGS (localStorage)
+══════════════════════════════════════ */
+const DEFAULT_STAFF = ['坂田','川越','粟田','山田','藤田','八角','池内'];
+let settings = {};
+
+function loadSettings() {
+  try { settings = JSON.parse(localStorage.getItem('needs_settings') || '{}'); } catch(e) { settings = {}; }
+  if (!settings.staff) settings.staff = [...DEFAULT_STAFF];
+  if (!settings.emails) settings.emails = {};
+  if (!settings.internalEmail) settings.internalEmail = '';
+}
+
+function saveSettings() {
+  settings.emails.JIAS  = document.getElementById('set_mail_JIAS').value.trim();
+  settings.emails.ATG   = document.getElementById('set_mail_ATG').value.trim();
+  settings.emails.AWI   = document.getElementById('set_mail_AWI').value.trim();
+  settings.emails.IAJ   = document.getElementById('set_mail_IAJ').value.trim();
+  settings.internalEmail = document.getElementById('set_mail_internal').value.trim();
+  localStorage.setItem('needs_settings', JSON.stringify(settings));
+  applySettings();
+  document.getElementById('settings-modal').classList.remove('open');
+  showToast('設定を保存しました');
+}
+
+function applySettings() {
+  buildStaffSelects();
+  document.getElementById('email_internal').value = settings.internalEmail || '';
+  const clientKey = document.getElementById('h_client').value;
+  document.getElementById('email_client').value = clientKey ? (settings.emails[clientKey] || '') : '';
+}
+
+function openSettings() {
+  document.getElementById('set_mail_JIAS').value = settings.emails.JIAS || '';
+  document.getElementById('set_mail_ATG').value  = settings.emails.ATG  || '';
+  document.getElementById('set_mail_AWI').value  = settings.emails.AWI  || '';
+  document.getElementById('set_mail_IAJ').value  = settings.emails.IAJ  || '';
+  document.getElementById('set_mail_internal').value = settings.internalEmail || '';
+  renderStaffTags();
+  document.getElementById('settings-modal').classList.add('open');
+}
+
+// Close modal on overlay click
+document.getElementById('settings-modal').addEventListener('click', function(e) {
+  if (e.target === this) this.classList.remove('open');
+});
+
+function renderStaffTags() {
+  const el = document.getElementById('staff-list-display');
+  el.innerHTML = settings.staff.map((s,i) =>
+    `<span class="staff-tag">${s}<button onclick="removeStaff(${i})" title="削除">×</button></span>`
+  ).join('');
+}
+
+function removeStaff(idx) {
+  settings.staff.splice(idx, 1);
+  renderStaffTags();
+}
+
+function addStaffFromModal() {
+  const inp = document.getElementById('new-staff-input');
+  const name = inp.value.trim();
+  if (!name) return;
+  if (settings.staff.includes(name)) { showToast('すでに登録されています'); return; }
+  settings.staff.push(name);
+  inp.value = '';
+  renderStaffTags();
+}
+
+function buildStaffSelects() {
+  // Handle by (ARR/DEP)
+  ['h_handler_arr','h_handler_dep'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">担当者を選択</option>' +
+      settings.staff.map(s => `<option value="${s}"${s===cur?' selected':''}>${s}</option>`).join('');
+  });
+  // GSE performed-by selects
+  document.querySelectorAll('.by-select').forEach(sel => {
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">担当者</option>' +
+      settings.staff.map(s => `<option value="${s}"${s===cur?' selected':''}>${s}</option>`).join('');
+  });
+  // Lavatory performed-by
+  const lavSel = document.getElementById('lav_by_select');
+  if (lavSel) {
+    const cur = lavSel.value;
+    lavSel.innerHTML = '<option value="">担当者</option>' +
+      settings.staff.map(s => `<option value="${s}"${s===cur?' selected':''}>${s}</option>`).join('');
+  }
+}
+
+// 素早く担当者追加（設定画面を開かずにその場で追加）
+function quickAddStaff() {
+  const name = prompt('追加する担当者名を入力してください：');
+  if (!name || !name.trim()) return;
+  const n = name.trim();
+  if (settings.staff.includes(n)) { showToast('すでに登録されています'); return; }
+  settings.staff.push(n);
+  localStorage.setItem('needs_settings', JSON.stringify(settings));
+  buildStaffSelects();
+  showToast('担当者「' + n + '」を追加しました');
+}
+
+function onClientChange() {
+  const key = document.getElementById('h_client').value;
+  document.getElementById('email_client').value = key ? (settings.emails[key] || '') : '';
+}
+
+/* ══════════════════════════════════════
+   GSE & PRE-CHECK
+══════════════════════════════════════ */
+const GSE_ITEMS = [
+  { en: 'GSE pre-use inspection', ja: 'GSE 使用前点検' },
+  { en: 'Walk around',            ja: 'ウォークアラウンド' },
+  { en: 'FOD Check',              ja: 'FODチェック' },
+];
+
+function buildGSE(prefix, containerId) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = GSE_ITEMS.map(item => {
+    const k = prefix + '_gse_' + item.en.replace(/ /g,'_');
+    return `<div class="gse-row" id="gserow_${k}">
+      <div class="check-btn" id="btn_${k}" onclick="toggle('${k}')"></div>
+      <div class="gse-label">
+        <span class="en">${item.en}</span><br>
+        <span class="ja">${item.ja}</span>
+      </div>
+      <span class="mini-label">Performed by</span>
+      <select class="by-select" id="by_${k}" onchange="onGseByChange('${k}')">
+        <option value="">担当者</option>
+        ${settings.staff.map(s=>`<option value="${s}">${s}</option>`).join('')}
+      </select>
+      <button class="by-add-btn" onclick="quickAddStaff()" title="担当者を追加">＋</button>
+    </div>`;
+  }).join('');
+}
+
+function onGseByChange(k) {
+  const val = document.getElementById('by_' + k).value;
+  checks[k + '_by'] = val;
+  checkGseComplete();
+}
+
+function checkGseComplete() {
+  // ArrivalかDepartureのどちらか一方が全員入力されていればOK
+  const isComplete = (prefix) => GSE_ITEMS.every(item => {
+    const k = prefix + '_gse_' + item.en.replace(/ /g,'_');
+    const el = document.getElementById('by_' + k);
+    return el && el.value !== '';
+  });
+  const arrOk = isComplete('arr');
+  const depOk = isComplete('dep');
+  const hasError = !arrOk && !depOk;
+  document.getElementById('warning-bar').classList.toggle('show', hasError);
+  document.getElementById('btn-send-client').disabled = hasError;
+  document.getElementById('btn-send-internal').disabled = hasError;
+  return !hasError;
+}
+
+/* ══════════════════════════════════════
+   SERVICE ITEMS
+══════════════════════════════════════ */
+const ARR_BASIC = [
+  {name:'Marshaling',         ja:'マーシャリング',    type:'simple'},
+  {name:'Chock',              ja:'チョーク',          type:'simple'},
+  {name:'Wing Watch',         ja:'翼端監視',          type:'simple'},
+  {name:'Bag Transport (PAX)',ja:'手荷物搬送（PAX）', type:'bag'},
+  {name:'Bag Transport (CREW)',ja:'手荷物搬送（CREW）',type:'bag'},
+  {name:'Garbage',            ja:'ゴミ処理',          type:'naccs'},
+];
+const ARR_ADD = [
+  {name:'Garbage',            ja:'ゴミ処理',          type:'naccs'},
+  {name:'Bag Transport (PAX)',ja:'手荷物搬送（PAX）', type:'bag'},
+  {name:'Bag Transport (CREW)',ja:'手荷物搬送（CREW）',type:'bag'},
+  {name:'Lavatory',           ja:'汚水作業',          type:'naccs'},
+  {name:'Water',              ja:'給水作業',          type:'naccs'},
+  {name:'Pushback',           ja:'プッシュバック',    type:'simple'},
+  {name:'Towing',             ja:'トーイング',        type:'towing'},
+  {name:'Cabin Cleaning',     ja:'機内清掃',          type:'time_range'},
+  {name:'Linen (Offload)',    ja:'リネン回収',        type:'naccs'},
+  {name:'Dishwashing (Offload)',ja:'食器洗浄（オフロード）',type:'naccs'},
+  {name:'Escort (PAX)',       ja:'エスコート（PAX）', type:'time_range'},
+  {name:'Escort (CREW)',      ja:'エスコート（CREW）',type:'time_range'},
+  {name:'Porter',             ja:'ポーター',          type:'time_range'},
+  {name:'Print',              ja:'フライトプラン印刷',type:'pages'},
+  {name:'Admin',              ja:'書類申請',          type:'times_unit'},
+  {name:'Visitor pass',       ja:'ビジターパス',      type:'times_unit'},
+  {name:'Additional Manpower',ja:'追加人員',          type:'manpower'},
+];
+const DEP_BASIC = [
+  {name:'Marshaling',         ja:'マーシャリング',    type:'simple'},
+  {name:'Chock',              ja:'チョーク',          type:'simple'},
+  {name:'Wing Watch',         ja:'翼端監視',          type:'simple'},
+  {name:'Bag Transport (PAX)',ja:'手荷物搬送（PAX）', type:'bag'},
+  {name:'Bag Transport (CREW)',ja:'手荷物搬送（CREW）',type:'bag'},
+  {name:'Garbage',            ja:'ゴミ処理',          type:'naccs'},
+];
+const DEP_ADD = [
+  {name:'Garbage',            ja:'ゴミ処理',          type:'naccs'},
+  {name:'Bag Transport (PAX)',ja:'手荷物搬送（PAX）', type:'bag'},
+  {name:'Bag Transport (CREW)',ja:'手荷物搬送（CREW）',type:'bag'},
+  {name:'Lavatory',           ja:'汚水作業',          type:'naccs'},
+  {name:'Water',              ja:'給水作業',          type:'naccs'},
+  {name:'Pushback',           ja:'プッシュバック',    type:'simple'},
+  {name:'Towing',             ja:'トーイング',        type:'towing'},
+  {name:'Cabin Cleaning',     ja:'機内清掃',          type:'time_range'},
+  {name:'Linen (Onload)',     ja:'リネン搭載',        type:'naccs'},
+  {name:'Dishwashing (Onload)',ja:'食器洗浄（オンロード）',type:'naccs'},
+  {name:'Escort (PAX)',       ja:'エスコート（PAX）', type:'time_range'},
+  {name:'Escort (CREW)',      ja:'エスコート（CREW）',type:'time_range'},
+  {name:'Porter',             ja:'ポーター',          type:'time_range'},
+  {name:'Print',              ja:'フライトプラン印刷',type:'pages'},
+  {name:'Admin',              ja:'書類申請',          type:'times_unit'},
+  {name:'Visitor pass',       ja:'ビジターパス',      type:'times_unit'},
+  {name:'Additional Manpower',ja:'追加人員',          type:'manpower'},
+];
+
+function itemKey(prefix, name, section) {
+  // section ('basic'|'add') を含めることでBasicとAdditionalの同名項目を区別する
+  const sec = section ? '_' + section : '';
+  return prefix + sec + '_' + name.replace(/ /g,'_').replace(/[()]/g,'');
+}
+
+function extraHTML(prefix, item, section) {
+  const k = itemKey(prefix, item.name, section);
+  switch(item.type) {
+    case 'simple': return '';
+    case 'bag':
+      return `<div class="check-inputs">
+        <input class="mini-input" id="${k}_qty" placeholder="0" style="width:44px" oninput="saveField('${k}_qty',this.value)">
+        <span class="mini-label">個数</span>
+        <input class="mini-input" id="${k}_t1" type="time" oninput="saveField('${k}_t1',this.value)">
+        <span class="mini-label">~</span>
+        <input class="mini-input" id="${k}_t2" type="time" oninput="saveField('${k}_t2',this.value)">
+      </div>`;
+    case 'naccs':
+      return `<div class="check-inputs">
+        <input class="mini-input" id="${k}_qty" placeholder="0" style="width:44px" oninput="saveField('${k}_qty',this.value)">
+        <span class="mini-label">個数</span>
+        <span class="naccs-toggle" id="naccs_${k}" onclick="toggleNaccs('${k}')">NACCS</span>
+        <input class="mini-input" id="${k}_t1" type="time" oninput="saveField('${k}_t1',this.value)">
+      </div>`;
+    case 'time_range':
+      return `<div class="check-inputs">
+        <input class="mini-input" id="${k}_t1" type="time" oninput="saveField('${k}_t1',this.value)">
+        <span class="mini-label">~</span>
+        <input class="mini-input" id="${k}_t2" type="time" oninput="saveField('${k}_t2',this.value)">
+      </div>`;
+    case 'towing':
+      return `<div class="check-inputs">
+        <span class="mini-label">SPOT</span>
+        <input class="mini-input" id="${k}_from" placeholder="FROM" style="width:48px" oninput="saveField('${k}_from',this.value)">
+        <span class="mini-label">=></span>
+        <input class="mini-input" id="${k}_to" placeholder="TO" style="width:48px" oninput="saveField('${k}_to',this.value)">
+      </div>`;
+    case 'pages':
+      return `<div class="check-inputs">
+        <input class="mini-input" id="${k}_qty" placeholder="0" style="width:44px" oninput="saveField('${k}_qty',this.value)">
+        <span class="mini-label">page</span>
+      </div>`;
+    case 'times_unit':
+      return `<div class="check-inputs">
+        <input class="mini-input" id="${k}_qty" placeholder="0" style="width:44px" oninput="saveField('${k}_qty',this.value)">
+        <span class="mini-label">time</span>
+      </div>`;
+    case 'manpower':
+      return `<div class="check-inputs">
+        <input class="mini-input" id="${k}_qty" placeholder="0" style="width:44px" oninput="saveField('${k}_qty',this.value)">
+        <span class="mini-label">名</span>
+        <input class="mini-input" id="${k}_t1" type="time" oninput="saveField('${k}_t1',this.value)">
+        <span class="mini-label">~</span>
+        <input class="mini-input" id="${k}_t2" type="time" oninput="saveField('${k}_t2',this.value)">
+      </div>`;
+    default: return '';
+  }
+}
+
+function buildList(prefix, items, containerId, section) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = items.map(item => {
+    const k = itemKey(prefix, item.name, section);
+    return `<div class="check-row">
+      <div class="check-btn" id="btn_${k}" onclick="toggle('${k}')"></div>
+      <div class="check-label" id="lbl_${k}" onclick="toggle('${k}')">
+        <span style="font-weight:600">${item.name}</span><br>
+        <span style="font-size:11px;color:var(--text2);font-weight:400">${item.ja}</span>
+      </div>
+      ${extraHTML(prefix, item, section)}
+    </div>`;
+  }).join('');
+}
+
+/* ══════════════════════════════════════
+   TOGGLE & FIELD HELPERS
+══════════════════════════════════════ */
+function toggle(k) {
+  checks[k] = !checks[k];
+  document.getElementById('btn_' + k).className = 'check-btn' + (checks[k] ? ' checked' : '');
+  const lbl = document.getElementById('lbl_' + k);
+  if (lbl) lbl.className = 'check-label' + (checks[k] ? ' checked' : '');
+}
+
+function toggleNaccs(k) {
+  const el = document.getElementById('naccs_' + k);
+  const done = el.classList.toggle('done');
+  checks[k + '_naccs'] = done;
+}
+
+function saveField(k, v) { checks[k] = v; }
+
+function stampNow(fieldId) {
+  const now = new Date();
+  const val = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+  document.getElementById(fieldId).value = val;
+  showToast('⏱ ' + val + ' を記録しました');
+}
+
+/* ══════════════════════════════════════
+   RATE LOOKUP
+══════════════════════════════════════ */
+function getRate(itemName, isBasic) {
+  const ckey = document.getElementById('h_client').value;
+  const airport = document.getElementById('h_airport').value;
+  if (!ckey || !airport) return null;
+  const cdata = COMPANY_RATES[ckey];
+  if (!cdata) return null;
+  const aidx = cdata.airports[airport];
+  if (aidx === undefined) return null;
+  const map = isBasic ? cdata.basic : cdata.addon;
+  for (const [rname, prices] of Object.entries(map)) {
+    const rk = rname.toLowerCase().replace(/[（）()\s・、。]/g,'');
+    const ik = itemName.toLowerCase().replace(/[（）()\s・、。]/g,'');
+    if (rk.includes(ik) || ik.includes(rk) || rk.split(/[_\/\-]/).some(w=>w.length>3&&ik.includes(w))) {
+      return prices[aidx] !== undefined ? prices[aidx] : null;
+    }
+  }
+  return null;
+}
+
+/* ══════════════════════════════════════
+   COLLECT DATA
+══════════════════════════════════════ */
+function collectData() {
+  return {
+    airport:      document.getElementById('h_airport').value,
+    client:       document.getElementById('h_client').value,
+    clientLabel:  document.getElementById('h_client').options[document.getElementById('h_client').selectedIndex]?.text || '',
+    flt:          document.getElementById('h_flt').value,
+    reg:          document.getElementById('h_reg').value,
+    actype:       document.getElementById('h_actype').value,
+    operator:     document.getElementById('h_operator').value,
+    handler_arr:  document.getElementById('h_handler_arr').value,
+    handler_dep:  document.getElementById('h_handler_dep').value,
+    arr_date:     document.getElementById('arr_date').value,
+    arr_spot:     document.getElementById('arr_spot').value,
+    arr_sta:      document.getElementById('arr_sta').value,
+    arr_ata:      document.getElementById('arr_ata').value,
+    dep_date:     document.getElementById('dep_date').value,
+    dep_spot:     document.getElementById('dep_spot').value,
+    dep_std:      document.getElementById('dep_std').value,
+    dep_atd:      document.getElementById('dep_atd').value,
+    arr_remarks:  document.getElementById('arr_remarks').value,
+    dep_remarks:  document.getElementById('dep_remarks').value,
+    lav_flush: document.getElementById('lav_flush').value,
+    lav_stored: document.getElementById('lav_stored').value,
+    lav_powder: document.getElementById('lav_powder').value,
+    lav_by: document.getElementById('lav_by_select')?.value || '',
+    lav_time: document.getElementById('lav_time').value,
+    wat_vol: document.getElementById('wat_vol').value,
+    wat_by: document.getElementById('wat_by').value,
+    wat_time: document.getElementById('wat_time').value,
+    checks: {...checks},
+    rev: revNum,
+    sig_name:     document.getElementById('sig_name').value,
+    sig_company:  document.getElementById('sig_company').value,
+    sig_datetime: document.getElementById('sig_datetime').value,
+    sig_has_data: sigHasData,
+  };
+}
+
+/* ══════════════════════════════════════
+   VALIDATION
+══════════════════════════════════════ */
+function validateGSE() {
+  return checkGseComplete();
+}
+
+/* ══════════════════════════════════════
+   BUILD MAIL BODY (受注先用・金額なし)
+══════════════════════════════════════ */
+function buildClientBody(d) {
+  const revStr = d.rev > 1 ? `【Rev.${d.rev} 修正版】` : '';
+  let lines = [
+    `NEEDS FLIGHT REPORT ${revStr}`,
+    '═'.repeat(46),
+    `空港：${d.airport}`,
+    `運行支援会社：${d.clientLabel}`,
+    `FLT No.：${d.flt}　REG No.：${d.reg}`,
+    `機種：${d.actype}　Operator：${d.operator}`,
+    '',
+    '【ARRIVAL 到着】',
+    `DATE：${d.arr_date}　SPOT：${d.arr_spot}　STA：${d.arr_sta}　ATA：${d.arr_ata}`,
+    `Handle by：${d.handler_arr}`,
+  ];
+
+  const gseLines = (prefix) => {
+    GSE_ITEMS.forEach(item => {
+      const k = prefix + '_gse_' + item.en.replace(/ /g,'_');
+      const by = document.getElementById('by_' + k)?.value || '';
+      lines.push(`  ${checks[k] ? '✓' : '□'} ${item.en}（${item.ja}）　担当：${by || '－'}`);
+    });
+  };
+
+  lines.push('', '  ▸ GSE & Pre-Check'); gseLines('arr');
+
+  const addSection = (title, items, prefix, section) => {
+    const done = items.filter(it => checks[itemKey(prefix, it.name, section)]);
+    if (!done.length) return;
+    lines.push('', `  ▸ ${title}`);
+    done.forEach(it => {
+      const k = itemKey(prefix, it.name, section);
+      const t1 = checks[k+'_t1'] || ''; const t2 = checks[k+'_t2'] || '';
+      const qty = checks[k+'_qty'] || '';
+      const naccs = checks[k+'_naccs'] ? '【NACCS済】' : '';
+      let detail = [qty?qty+'個数':'', t1&&t2?t1+'～'+t2:t1, naccs, checks[k+'_from']?`SPOT:${checks[k+'_from']}=>${checks[k+'_to']}`:''].filter(Boolean).join(' ');
+      lines.push(`    ✓ ${it.name}（${it.ja}）${detail ? '　' + detail : ''}`);
+    });
+  };
+
+  addSection('Basic Arrival Handling', ARR_BASIC, 'arr', 'basic');
+  addSection('Additional Arrival Handling', ARR_ADD, 'arr', 'add');
+  if (d.arr_remarks) lines.push('', `  Remarks：${d.arr_remarks}`);
+
+  lines.push('', '【DEPARTURE 出発】');
+  lines.push(`DATE：${d.dep_date}　SPOT：${d.dep_spot}　STD：${d.dep_std}　ATD：${d.dep_atd}`);
+  lines.push(`Handle by：${d.handler_dep}`);
+  lines.push('', '  ▸ GSE & Pre-Check'); gseLines('dep');
+  addSection('Basic Departure Handling', DEP_BASIC, 'dep', 'basic');
+  addSection('Additional Departure Handling', DEP_ADD, 'dep', 'add');
+  if (d.dep_remarks) lines.push('', `  Remarks：${d.dep_remarks}`);
+
+  lines.push('', '─'.repeat(46));
+  // 署名情報
+  lines.push('【Customer Signature　顧客担当者サイン】');
+  lines.push(`  お名前：${d.sig_name || '－'}`);
+  lines.push(`  会社名：${d.sig_company || '－'}`);
+  lines.push(`  日　時：${d.sig_datetime ? d.sig_datetime.replace('T',' ') : '－'}`);
+  lines.push(`  サイン：${d.sig_has_data ? '（直筆サインあり）' : '（未記入）'}`);
+  lines.push('', '─'.repeat(46));
+  lines.push('株式会社 NEEDS　グランドハンドリング');
+  lines.push(`Version ${d.rev}.0`);
+  return lines.join('\n');
+}
+
+/* ══════════════════════════════════════
+   BUILD EXCEL DATA (自社用・金額なし)
+══════════════════════════════════════ */
+function buildExcelData(d) {
+  const rows = [];
+  const revLabel = d.rev > 1 ? ` Rev.${d.rev}（修正版）` : '';
+  rows.push(['NEEDS FLIGHT REPORT' + revLabel, '', '', '', '']);
+  rows.push(['作成日時', new Date().toLocaleString('ja-JP'), '', '', '']);
+  rows.push([]);
+  rows.push(['空港', d.airport, 'FLT No.', d.flt, 'REG No.', d.reg]);
+  rows.push(['運行支援会社', d.clientLabel, '機種', d.actype, 'Operator', d.operator]);
+  rows.push(['Handle by（ARR）', d.handler_arr, 'Handle by（DEP）', d.handler_dep, '', '']);
+  rows.push([]);
+
+  // ARRIVAL
+  rows.push(['【ARRIVAL 到着】', '', '', '', '', '']);
+  rows.push(['DATE', d.arr_date, 'SPOT', d.arr_spot, 'STA', d.arr_sta, 'ATA', d.arr_ata]);
+  rows.push([]);
+  rows.push(['GSE & Pre-Check', '担当者', '実施', '', '', '']);
+  GSE_ITEMS.forEach(item => {
+    const k = 'arr_gse_' + item.en.replace(/ /g,'_');
+    const by = document.getElementById('by_' + k)?.value || '';
+    const done = checks[k] ? '✓' : '';
+    rows.push([`${item.en}（${item.ja}）`, by, done, '', '', '']);
+  });
+  rows.push([]);
+
+  const addRows = (title, items, prefix, section) => {
+    rows.push([title, 'チェック', '詳細（個数・時刻等）', 'NACCS', '', '']);
+    items.forEach(it => {
+      const k = itemKey(prefix, it.name, section);
+      const done = checks[k] ? '✓' : '';
+      const t1 = checks[k+'_t1'] || ''; const t2 = checks[k+'_t2'] || '';
+      const qty = checks[k+'_qty'] || '';
+      const naccs = checks[k+'_naccs'] ? '済' : '';
+      const from = checks[k+'_from'] || ''; const to = checks[k+'_to'] || '';
+      let detail = [qty?qty+'個':'' , t1&&t2?t1+'～'+t2:t1, from&&to?`SPOT:${from}=>${to}`:''].filter(Boolean).join(' / ');
+      rows.push([`${it.name}（${it.ja}）`, done, detail, naccs, '', '']);
+    });
+    rows.push([]);
+  };
+
+  addRows('Basic Arrival Handling 基本到着ハンドリング', ARR_BASIC, 'arr', 'basic');
+  addRows('Additional Arrival Handling 追加到着ハンドリング', ARR_ADD, 'arr', 'add');
+  if (d.arr_remarks) rows.push(['Remarks（到着）', d.arr_remarks, '', '', '', '']);
+  rows.push([]);
+
+  // DEPARTURE
+  rows.push(['【DEPARTURE 出発】', '', '', '', '', '']);
+  rows.push(['DATE', d.dep_date, 'SPOT', d.dep_spot, 'STD', d.dep_std, 'ATD', d.dep_atd]);
+  rows.push([]);
+  rows.push(['GSE & Pre-Check', '担当者', '実施', '', '', '']);
+  GSE_ITEMS.forEach(item => {
+    const k = 'dep_gse_' + item.en.replace(/ /g,'_');
+    const by = document.getElementById('by_' + k)?.value || '';
+    const done = checks[k] ? '✓' : '';
+    rows.push([`${item.en}（${item.ja}）`, by, done, '', '', '']);
+  });
+  rows.push([]);
+  addRows('Basic Departure Handling 基本出発ハンドリング', DEP_BASIC, 'dep', 'basic');
+  addRows('Additional Departure Handling 追加出発ハンドリング', DEP_ADD, 'dep', 'add');
+  if (d.dep_remarks) rows.push(['Remarks（出発）', d.dep_remarks, '', '', '', '']);
+  rows.push([]);
+
+  // Lavatory / Water
+  rows.push(['Detail for Lavatory 汚水詳細', '', '', '', '', '']);
+  rows.push(['Flushing(ℓ)', d.lav_flush, 'Stored Water(ℓ)', d.lav_stored, 'Powder(個数)', d.lav_powder, 'Performed by', d.lav_by, 'Time', d.lav_time]);
+  rows.push([]);
+  rows.push(['Detail for Water 給水詳細', '', '', '', '', '']);
+  rows.push(['Volume(ℓ)', d.wat_vol, 'Performed by', d.wat_by, 'Time', d.wat_time]);
+  rows.push([]);
+
+  // Cancel / Communication
+  rows.push(['Cancel Information キャンセル情報', '', '', '', '', '']);
+  ['can1','can2','can3'].forEach(id => {
+    const v = document.getElementById(id)?.value || '';
+    const t = document.getElementById(id+'t')?.value || '';
+    if (v || t) rows.push([v, t, '', '', '', '']);
+  });
+  rows.push([]);
+  rows.push(['Communication 連絡記録', 'In SOPT', 'TEL', 'MAIL', 'From', '']);
+  [1,2,3].forEach(i => {
+    rows.push(['',
+      document.getElementById(`com${i}_sopt`)?.value||'',
+      document.getElementById(`com${i}_tel`)?.value||'',
+      document.getElementById(`com${i}_mail`)?.value||'',
+      document.getElementById(`com${i}_from`)?.value||'',
+    ]);
+  });
+  rows.push([]);
+  rows.push(['Version', d.rev + '.0', '', '', '', '']);
+  rows.push([]);
+  rows.push(['【Customer Signature　顧客担当者サイン】', '', '', '', '', '']);
+  rows.push(['お名前 / Name', d.sig_name || '', '会社名 / Company', d.sig_company || '', '', '']);
+  rows.push(['日時 / Date & Time', d.sig_datetime ? d.sig_datetime.replace('T',' ') : '', 'サイン', d.sig_has_data ? '直筆サインあり（PDF参照）' : '未記入', '', '']);
+  return rows;
+}
+
+/* ══════════════════════════════════════
+   BUILD PDF HTML CONTENT
+══════════════════════════════════════ */
+function buildPdfHtml(d) {
+  const revLabel = d.rev > 1 ? `  Rev.${d.rev}（修正版）` : '';
+
+  const infoCell = (lbl, val) =>
+    `<div class="pdf-info-cell"><div class="lbl">${lbl}</div><div class="val">${val || '－'}</div></div>`;
+
+  const flightRow = (items) =>
+    `<div class="pdf-flight-row">${items.map(([l,v])=>`<div><span>${l}</span>${v||'－'}</div>`).join('')}</div>`;
+
+  const gseBlock = (prefix) => GSE_ITEMS.map(item => {
+    const k = prefix + '_gse_' + item.en.replace(/ /g,'_');
+    const byEl = document.getElementById('by_' + k);
+    const by = byEl ? byEl.value : '';
+    const chk = checks[k];
+    return `<div class="pdf-item${chk?' checked':''}">
+      <span class="chk ${chk?'y':'n'}">${chk?'✓':'□'}</span>
+      <span class="iname">${item.en}（${item.ja}）</span>
+      <span class="idetail">${by ? '担当: '+by : ''}</span>
+    </div>`;
+  }).join('');
+
+  const serviceBlock = (items, prefix, section) => items.map(it => {
+    const k = itemKey(prefix, it.name, section);
+    const chk = !!checks[k];
+    const t1 = checks[k+'_t1']||''; const t2 = checks[k+'_t2']||'';
+    const qty = checks[k+'_qty']||'';
+    const naccs = checks[k+'_naccs'] ? '[NACCS済]' : '';
+    const from = checks[k+'_from']||''; const to2 = checks[k+'_to']||'';
+    const detail = [qty?qty+'個':'', t1&&t2?t1+'～'+t2:t1, naccs, from&&to2?`${from}→${to2}`:''].filter(Boolean).join(' ');
+    return `<div class="pdf-item${chk?' checked':''}">
+      <span class="chk ${chk?'y':'n'}">${chk?'✓':'□'}</span>
+      <span class="iname">${it.name}（${it.ja}）</span>
+      <span class="idetail">${detail}</span>
+    </div>`;
+  }).join('');
+
+  const colHtml = (title, cls, flightRows, handler, gsePrefix, basicItems, basicPfx, addItems, addPfx, remarks) => `
+    <div>
+      <div class="pdf-col-header ${cls}">${title}</div>
+      <div class="pdf-col-body">
+        ${flightRows}
+        <div class="pdf-handler">Handle by: ${handler || '－'}</div>
+        <div class="pdf-sub-title">GSE &amp; Pre-Check</div>
+        ${gseBlock(gsePrefix)}
+        <div class="pdf-sub-title">Basic ${cls==='arr'?'Arrival':'Departure'} Handling 基本${cls==='arr'?'到着':'出発'}ハンドリング</div>
+        ${serviceBlock(basicItems, basicPfx, 'basic')}
+        <div class="pdf-sub-title">Additional ${cls==='arr'?'Arrival':'Departure'} Handling 追加${cls==='arr'?'到着':'出発'}ハンドリング</div>
+        ${serviceBlock(addItems, addPfx, 'add')}
+        ${remarks ? `<div class="pdf-remarks">📝 ${remarks}</div>` : ''}
+      </div>
+    </div>`;
+
+  // サイン画像
+  const sigImgHtml = sigHasData
+    ? `<img src="${document.getElementById('sig-canvas').toDataURL('image/png')}" style="max-width:100%;max-height:120px;">`
+    : `<div style="color:#9ca3af;font-size:11px;text-align:center;">（サイン未入力）</div>`;
+
+  return `
+    <div class="pdf-header">
+      <h1>NEEDS FLIGHT REPORT${revLabel}</h1>
+      <small>作成日時: ${new Date().toLocaleString('ja-JP')}</small>
+    </div>
+
+    <div class="pdf-info-grid">
+      ${infoCell('Airport / 空港', d.airport)}
+      ${infoCell('運行支援会社', d.clientLabel)}
+      ${infoCell('FLT No.', d.flt)}
+      ${infoCell('REG No.', d.reg)}
+      ${infoCell('機種 / A/C Type', d.actype)}
+      ${infoCell('Operator', d.operator)}
+      ${infoCell('Handle by (ARR)', d.handler_arr)}
+      ${infoCell('Handle by (DEP)', d.handler_dep)}
+    </div>
+
+    <div class="pdf-cols">
+      ${colHtml('✈ ARRIVAL 到着', 'arr',
+        flightRow([['DATE',d.arr_date],['SPOT',d.arr_spot],['STA',d.arr_sta],['ATA',d.arr_ata]]),
+        d.handler_arr, 'arr', ARR_BASIC,'arr', ARR_ADD,'arr', d.arr_remarks)}
+      ${colHtml('✈ DEPARTURE 出発', 'dep',
+        flightRow([['DATE',d.dep_date],['SPOT',d.dep_spot],['STD',d.dep_std],['ATD',d.dep_atd]]),
+        d.handler_dep, 'dep', DEP_BASIC,'dep', DEP_ADD,'dep', d.dep_remarks)}
+    </div>
+
+    <div class="pdf-section-header">✍ Customer Signature　顧客担当者サイン</div>
+    <div class="pdf-sig-area">
+      <div class="pdf-sig-canvas-wrap">${sigImgHtml}</div>
+      <div class="pdf-sig-info">
+        <div class="row"><div class="lbl">お名前 / Name</div><div class="val">${d.sig_name||''}</div></div>
+        <div class="row"><div class="lbl">会社名 / Company</div><div class="val">${d.sig_company||''}</div></div>
+        <div class="row"><div class="lbl">日時 / Date &amp; Time</div><div class="val">${d.sig_datetime?d.sig_datetime.replace('T',' '):''}</div></div>
+      </div>
+    </div>
+
+    <div class="pdf-footer">
+      <span>株式会社 NEEDS　グランドハンドリング</span>
+      <span>Version ${d.rev}.0</span>
+    </div>`;
+}
+
+/* ══════════════════════════════════════
+   SEND TO CLIENT — PDF生成 + mailto
+══════════════════════════════════════ */
+async function sendToClient() {
+  if (!validateGSE()) return;
+  const d = collectData();
+  if (!d.client) { showToast('取引先を選択してください'); return; }
+
+  showToast('📄 PDF を生成しています…');
+  await new Promise(r => setTimeout(r, 100));
+
+  try {
+    // 隠しDIVにHTMLを展開
+    const preview = document.getElementById('pdf-preview');
+    preview.innerHTML = buildPdfHtml(d);
+    preview.style.display = 'block';
+
+    // html2canvasでキャプチャ
+    const canvas = await html2canvas(preview, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      logging: false,
+    });
+    preview.style.display = 'none';
+
+    // jsPDFでA4に貼り付け
+    const { jsPDF } = window.jspdf;
+    const imgW = 210; // A4幅 mm
+    const imgH = (canvas.height * imgW) / canvas.width;
+    const pageH = 297; // A4高さ mm
+
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+
+    let posY = 0;
+    let remaining = imgH;
+    let page = 0;
+    while (remaining > 0) {
+      if (page > 0) doc.addPage();
+      const sliceH = Math.min(pageH, remaining);
+      // キャンバスの対応ピクセル範囲を計算
+      const srcY = (posY / imgH) * canvas.height;
+      const srcH = (sliceH / imgH) * canvas.height;
+      // スライス用サブキャンバス
+      const subCanvas = document.createElement('canvas');
+      subCanvas.width = canvas.width;
+      subCanvas.height = Math.round(srcH);
+      const sCtx = subCanvas.getContext('2d');
+      sCtx.drawImage(canvas, 0, -Math.round(srcY));
+      doc.addImage(subCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, imgW, sliceH);
+      posY += sliceH;
+      remaining -= sliceH;
+      page++;
+    }
+
+    const filename = `NEEDS_FlightReport_${d.flt||'FLT'}_Rev${d.rev}.pdf`;
+    doc.save(filename);
+
+    // mailto
+    const revStr = d.rev > 1 ? `Rev.${d.rev} 修正版 ` : '';
+    const subject = encodeURIComponent(`[NEEDS] Flight Report ${revStr}- FLT ${d.flt} / REG ${d.reg}`);
+    const body = encodeURIComponent(
+      `${d.clientLabel} 御中\n\nお世話になっております。株式会社 NEEDSです。\n` +
+      `Flight Report をPDFにて送付いたします。\n` +
+      `Rev.${d.rev}${d.rev > 1 ? '（修正版）' : ''}\n\n` +
+      `※ PDFファイルが自動ダウンロードされました。\n` +
+      `   このメールに添付してから送信してください。\n` +
+      `   ファイル名：${filename}`
+    );
+    const to = document.getElementById('email_client').value || '';
+    updateSentStatus();
+    showToast('📄 PDF ダウンロード＋メール下書きを作成しました（Rev.' + revNum + '）');
+    setTimeout(() => { window.location.href = `mailto:${to}?subject=${subject}&body=${body}`; }, 600);
+
+  } catch(err) {
+    document.getElementById('pdf-preview').style.display = 'none';
+    console.error(err);
+    showToast('⚠ PDF生成に失敗しました: ' + err.message);
+  }
+}
+
+
+/* ══════════════════════════════════════
+   SEND INTERNAL (Excel + mailto)/* ══════════════════════════════════════
+   SEND INTERNAL (Excel + mailto)
+══════════════════════════════════════ */
+function sendInternal() {
+  if (!validateGSE()) return;
+  const d = collectData();
+  // Excel生成
+  const rows = buildExcelData(d);
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{wch:40},{wch:10},{wch:24},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Flight Report');
+  const filename = `NEEDS_FlightReport_${d.flt||'FLT'}_Rev${d.rev}.xlsx`;
+  XLSX.writeFile(wb, filename);
+
+  const revLabel = d.rev > 1 ? `Rev.${d.rev} 修正版 ` : '';
+  const subject = encodeURIComponent(`[NEEDS内部] Flight Report ${revLabel}- FLT ${d.flt} / REG ${d.reg}`);
+  const body = encodeURIComponent(
+    `Flight Report（${d.arr_date} / FLT:${d.flt} / REG:${d.reg}）を送付します。\n` +
+    `Rev.${d.rev}${d.rev>1?' （修正版）':''}\n\n` +
+    `※ Excel ファイルが自動ダウンロードされました。\n` +
+    `   このメールに添付してから送信してください。\n` +
+    `   ファイル名：${filename}`
+  );
+  const to = document.getElementById('email_internal').value || '';
+  updateSentStatus();
+  showToast('🏢 Excel をダウンロード＋メール下書きを作成しました（Rev.' + revNum + '）');
+  setTimeout(() => { window.location.href = `mailto:${to}?subject=${subject}&body=${body}`; }, 400);
+}
+
+/* ══════════════════════════════════════
+   REV MANAGEMENT
+══════════════════════════════════════ */
+function updateSentStatus() {
+  if (hasSent) revNum++;
+  hasSent = true;
+  lastSentTime = new Date();
+  const badge = document.getElementById('rev-badge');
+  const pill = document.getElementById('status-pill');
+  const timeEl = document.getElementById('status-time');
+  badge.textContent = 'Rev.' + revNum;
+  badge.className = revNum > 1 ? 'rev-badge revised' : 'rev-badge';
+  pill.textContent = revNum > 1 ? '修正版' : '送信済み';
+  pill.className = 'status-pill ' + (revNum > 1 ? 'revised' : 'sent');
+  if (lastSentTime) timeEl.textContent = '最終送信：' + lastSentTime.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+}
+
+/* ══════════════════════════════════════
+   CLEAR
+══════════════════════════════════════ */
+function clearAll() {
+  if (!confirm('フォームをすべてクリアしますか？\n（Rev番号・送信状態もリセットされます）')) return;
+  checks = {}; revNum = 1; hasSent = false; lastSentTime = null;
+  document.querySelectorAll('input:not([readonly]), textarea').forEach(el => { el.value = ''; });
+  document.querySelectorAll('select:not(.modal select):not([id^="set_"])').forEach(el => { el.selectedIndex = 0; });
+  document.querySelectorAll('.check-btn').forEach(el => el.className = 'check-btn');
+  document.querySelectorAll('.check-label').forEach(el => el.classList.remove('checked'));
+  document.querySelectorAll('.naccs-toggle').forEach(el => el.classList.remove('done'));
+  clearSig();
+  document.getElementById('sig_name').value = '';
+  document.getElementById('sig_company').value = '';
+  document.getElementById('sig_datetime').value = '';
+  document.getElementById('rev-badge').textContent = 'Rev.1';
+  document.getElementById('rev-badge').className = 'rev-badge';
+  document.getElementById('status-pill').textContent = '下書き';
+  document.getElementById('status-pill').className = 'status-pill draft';
+  document.getElementById('status-time').textContent = '';
+  document.getElementById('warning-bar').classList.remove('show');
+  document.getElementById('btn-send-client').disabled = false;
+  document.getElementById('btn-send-internal').disabled = false;
+  showToast('フォームをクリアしました');
+}
+
+/* ══════════════════════════════════════
+   SIGNATURE CANVAS
+══════════════════════════════════════ */
+let sigDrawing = false;
+let sigHasData = false;
+
+function initSig() {
+  const canvas = document.getElementById('sig-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.strokeStyle = '#1a2744';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const src = e.touches ? e.touches[0] : e;
+    return {
+      x: (src.clientX - rect.left) * scaleX,
+      y: (src.clientY - rect.top) * scaleY
+    };
+  }
+
+  function startDraw(e) {
+    e.preventDefault();
+    sigDrawing = true;
+    const p = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    document.getElementById('sig-placeholder').style.display = 'none';
+  }
+
+  function draw(e) {
+    if (!sigDrawing) return;
+    e.preventDefault();
+    const p = getPos(e);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    sigHasData = true;
+    document.getElementById('sig-status').textContent = 'サイン入力済み ✓';
+    document.getElementById('sig-status').style.color = 'var(--green)';
+  }
+
+  function endDraw(e) {
+    e.preventDefault();
+    sigDrawing = false;
+    ctx.beginPath();
+  }
+
+  canvas.addEventListener('mousedown', startDraw);
+  canvas.addEventListener('mousemove', draw);
+  canvas.addEventListener('mouseup', endDraw);
+  canvas.addEventListener('mouseleave', endDraw);
+  canvas.addEventListener('touchstart', startDraw, { passive: false });
+  canvas.addEventListener('touchmove', draw, { passive: false });
+  canvas.addEventListener('touchend', endDraw, { passive: false });
+}
+
+function clearSig() {
+  const canvas = document.getElementById('sig-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  sigHasData = false;
+  document.getElementById('sig-placeholder').style.display = 'block';
+  document.getElementById('sig-status').textContent = '';
+}
+
+function stampSigNow() {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+    .toISOString().slice(0, 16);
+  document.getElementById('sig_datetime').value = local;
+  showToast('⏱ 日時を記録しました');
+}
+
+function getSigDataURL() {
+  if (!sigHasData) return null;
+  return document.getElementById('sig-canvas').toDataURL('image/png');
+}
+
+/* ══════════════════════════════════════
+   TOAST
+══════════════════════════════════════ */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+/* ══════════════════════════════════════
+   INIT
+══════════════════════════════════════ */
+loadSettings();
+applySettings();
+initSig();
+buildGSE('arr','arr_gse');
+buildGSE('dep','dep_gse');
+buildList('arr', ARR_BASIC, 'arr_basic', 'basic');
+buildList('arr', ARR_ADD,   'arr_add',   'add');
+buildList('dep', DEP_BASIC, 'dep_basic', 'basic');
+buildList('dep', DEP_ADD,   'dep_add',   'add');
+// 初期バリデーション（全GSE未入力なので警告は出さない、送信は有効のまま）
+// ─ 送信ボタンは押したタイミングで検証
+</script>
+</body>
+</html>
